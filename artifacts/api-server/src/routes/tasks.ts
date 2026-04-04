@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { db, tasksTable } from "@workspace/db";
-import { eq, and, desc, asc, lt, sql } from "drizzle-orm";
+import { eq, and, desc, asc, ilike, or, sql } from "drizzle-orm";
 import {
   ListTasksQueryParams,
   CreateTaskBody,
@@ -9,16 +9,12 @@ import {
   UpdateTaskBody,
   DeleteTaskParams,
 } from "@workspace/api-zod";
-import { authMiddleware } from "../lib/auth";
+import { authMiddleware, type AuthenticatedRequest } from "../lib/auth";
 
 const router: IRouter = Router();
 
-type AuthRequest = typeof import("express").default extends infer E
-  ? never
-  : never;
-
 function getUserId(req: Parameters<Parameters<IRouter["get"]>[1]>[0]): number {
-  return (req as typeof req & { userId: number }).userId;
+  return (req as AuthenticatedRequest).userId;
 }
 
 router.get("/tasks/stats/summary", authMiddleware, async (req, res): Promise<void> => {
@@ -81,11 +77,22 @@ router.get("/tasks", authMiddleware, async (req, res): Promise<void> => {
     return;
   }
 
-  const { status, priority, sortBy = "createdAt", sortOrder = "desc" } = params.data;
+  const { status, priority, sortBy = "createdAt", sortOrder = "desc", search } = params.data;
 
   const conditions = [eq(tasksTable.userId, userId)];
   if (status) conditions.push(eq(tasksTable.status, status));
   if (priority) conditions.push(eq(tasksTable.priority, priority));
+
+  // Server-side full-text search across title and description
+  if (search && search.trim()) {
+    const term = `%${search.trim()}%`;
+    conditions.push(
+      or(
+        ilike(tasksTable.title, term),
+        ilike(tasksTable.description, term)
+      )!
+    );
+  }
 
   const orderCol = (() => {
     switch (sortBy) {
@@ -146,7 +153,7 @@ router.get("/tasks/:id", authMiddleware, async (req, res): Promise<void> => {
     .where(and(eq(tasksTable.id, params.data.id), eq(tasksTable.userId, userId)));
 
   if (!task) {
-    res.status(404).json({ error: "Task not found" });
+    res.status(404).json({ error: "Задача не найдена" });
     return;
   }
 
@@ -184,7 +191,7 @@ router.patch("/tasks/:id", authMiddleware, async (req, res): Promise<void> => {
     .returning();
 
   if (!task) {
-    res.status(404).json({ error: "Task not found" });
+    res.status(404).json({ error: "Задача не найдена" });
     return;
   }
 
@@ -206,7 +213,7 @@ router.delete("/tasks/:id", authMiddleware, async (req, res): Promise<void> => {
     .returning();
 
   if (!task) {
-    res.status(404).json({ error: "Task not found" });
+    res.status(404).json({ error: "Задача не найдена" });
     return;
   }
 

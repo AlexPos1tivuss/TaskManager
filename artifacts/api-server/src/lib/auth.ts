@@ -6,6 +6,7 @@ const JWT_SECRET = process.env.SESSION_SECRET ?? "dev-secret-change-in-prod";
 export interface JwtPayload {
   userId: number;
   email: string;
+  isAdmin: boolean;
 }
 
 export function signToken(payload: JwtPayload): string {
@@ -15,6 +16,12 @@ export function signToken(payload: JwtPayload): string {
 export function verifyToken(token: string): JwtPayload {
   return jwt.verify(token, JWT_SECRET) as JwtPayload;
 }
+
+export type AuthenticatedRequest = Request & {
+  userId: number;
+  userEmail: string;
+  isAdmin: boolean;
+};
 
 export function authMiddleware(req: Request, res: Response, next: NextFunction): void {
   const authHeader = req.headers.authorization;
@@ -26,10 +33,21 @@ export function authMiddleware(req: Request, res: Response, next: NextFunction):
   const token = authHeader.slice(7);
   try {
     const payload = verifyToken(token);
-    (req as Request & { userId: number; userEmail: string }).userId = payload.userId;
-    (req as Request & { userId: number; userEmail: string }).userEmail = payload.email;
+    const authReq = req as AuthenticatedRequest;
+    authReq.userId = payload.userId;
+    authReq.userEmail = payload.email;
+    authReq.isAdmin = payload.isAdmin ?? false;
     next();
   } catch {
     res.status(401).json({ error: "Invalid or expired token" });
   }
+}
+
+export function adminMiddleware(req: Request, res: Response, next: NextFunction): void {
+  const authReq = req as AuthenticatedRequest;
+  if (!authReq.isAdmin) {
+    res.status(403).json({ error: "Доступ запрещен. Требуются права администратора." });
+    return;
+  }
+  next();
 }

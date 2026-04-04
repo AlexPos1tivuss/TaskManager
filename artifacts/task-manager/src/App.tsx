@@ -1,6 +1,6 @@
 import { Switch, Route, Router as WouterRouter, useLocation } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Toaster } from "@/components/ui/toaster";
+import { Toaster } from "sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeProvider } from "next-themes";
 import { AuthProvider, useAuth } from "@/lib/auth";
@@ -11,6 +11,7 @@ import Register from "@/pages/register";
 import Dashboard from "@/pages/dashboard";
 import Tasks from "@/pages/tasks";
 import TaskDetail from "@/pages/task-detail";
+import Admin from "@/pages/admin";
 import NotFound from "@/pages/not-found";
 import { useEffect } from "react";
 
@@ -47,7 +48,12 @@ function Router() {
   const [, setLocation] = useLocation();
 
   useEffect(() => {
-    if (token && (window.location.pathname === "/login" || window.location.pathname === "/register" || window.location.pathname === "/")) {
+    if (
+      token &&
+      (window.location.pathname === "/login" ||
+        window.location.pathname === "/register" ||
+        window.location.pathname === "/")
+    ) {
       setLocation("/dashboard");
     }
   }, [token, setLocation]);
@@ -56,20 +62,24 @@ function Router() {
     <Switch>
       <Route path="/login" component={Login} />
       <Route path="/register" component={Register} />
-      
+
       <Route path="/dashboard" component={() => <ProtectedRoute component={Dashboard} />} />
       <Route path="/tasks" component={() => <ProtectedRoute component={Tasks} />} />
       <Route path="/tasks/new" component={() => <ProtectedRoute component={TaskDetail} />} />
       <Route path="/tasks/:id" component={() => <ProtectedRoute component={TaskDetail} />} />
-      
-      <Route path="/" component={() => {
-        if (!token) {
-          setLocation("/login");
+      <Route path="/admin" component={() => <ProtectedRoute component={Admin} />} />
+
+      <Route
+        path="/"
+        component={() => {
+          if (!token) {
+            setLocation("/login");
+            return null;
+          }
+          setLocation("/dashboard");
           return null;
-        }
-        setLocation("/dashboard");
-        return null;
-      }} />
+        }}
+      />
 
       <Route component={NotFound} />
     </Switch>
@@ -85,7 +95,7 @@ function App() {
             <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
               <Router />
             </WouterRouter>
-            <Toaster position="top-right" />
+            <Toaster position="top-right" richColors />
           </TooltipProvider>
         </AuthProvider>
       </QueryClientProvider>

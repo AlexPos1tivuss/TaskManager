@@ -1,65 +1,56 @@
-# Task Manager
+# Task Manager — Система управления задачами с поиском текстовой информации
 
-## Overview
+## Описание
 
-Full-stack task management web application built with React + Vite frontend and Express + PostgreSQL backend. Users can register, login, create/edit/delete tasks, filter and sort them, and view statistics.
+Полнофункциональное веб-приложение для хранения, поиска и управления текстовой информацией в виде задач. Соответствует теме: **"Разработка веб-приложения для распознавания текстовой информации, хранения ее и выдачи по запросу пользователя."**
 
-## Stack
+## Архитектура
 
-- **Monorepo tool**: pnpm workspaces
-- **Node.js version**: 24
-- **Package manager**: pnpm
-- **TypeScript version**: 5.9
-- **Frontend**: React + Vite, Tailwind CSS, Wouter (routing), TanStack React Query, Sonner (toasts), next-themes
-- **API framework**: Express 5
-- **Database**: PostgreSQL + Drizzle ORM
-- **Auth**: JWT (bcryptjs for password hashing, jsonwebtoken)
-- **Validation**: Zod (`zod/v4`), `drizzle-zod`
-- **API codegen**: Orval (from OpenAPI spec)
-- **Build**: esbuild (CJS bundle)
+- **Монорепозиторий** (pnpm workspaces)
+- **Backend**: Express 5 + TypeScript + PostgreSQL + Drizzle ORM
+- **Frontend**: React + Vite + TanStack Query + shadcn/ui
+- **API-первый подход**: OpenAPI spec → кодогенерация через Orval
 
-## Architecture
+## Ключевые функции
 
-- `lib/api-spec/openapi.yaml` — Single source of truth for API contracts
-- `lib/api-client-react` — Generated React Query hooks (from codegen)
-- `lib/api-zod` — Generated Zod schemas for server validation (from codegen)
-- `lib/db` — Drizzle ORM schema and client
-- `artifacts/api-server` — Express API server
-- `artifacts/task-manager` — React + Vite frontend
+- JWT-аутентификация (bcryptjs + jsonwebtoken)
+- CRUD задач с фильтрацией и сортировкой
+- **Серверный полнотекстовый поиск** (PostgreSQL `ILIKE` по title + description)
+- Статистика (дашборд с метриками)
+- **Административная панель** (управление пользователями, просмотр всех задач)
+- Тёмная/светлая тема, адаптивный дизайн
+- Первый зарегистрированный пользователь автоматически получает права администратора
 
-## Key Commands
+## Структура
 
-- `pnpm run typecheck` — full typecheck across all packages
-- `pnpm run build` — typecheck + build all packages
-- `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from OpenAPI spec
-- `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
-- `pnpm --filter @workspace/api-server run dev` — run API server locally
+```
+artifacts/
+  api-server/      — Express API сервер
+  task-manager/    — React SPA
+lib/
+  api-spec/        — openapi.yaml (единый источник правды)
+  api-client-react/— Сгенерированные React Query hooks
+  api-zod/         — Сгенерированные Zod схемы
+  db/              — Drizzle ORM схема и клиент
+ДОКУМЕНТАЦИЯ.md    — Полная русская документация с диаграммами
+```
 
-## Database Schema
+## Переменные окружения
 
-- `users` — id, name, email, password_hash, created_at, updated_at
-- `tasks` — id, user_id, title, description, status (todo|in_progress|done), priority (low|medium|high), due_date, created_at, updated_at
+| Переменная | Описание |
+|---|---|
+| `DATABASE_URL` | Строка подключения к PostgreSQL |
+| `SESSION_SECRET` | Секрет для подписи JWT-токенов |
+| `PORT` | Порт API-сервера (автоматически) |
 
-## Auth Flow
+## Workflow
 
-- JWT tokens stored in `localStorage` under key `task_manager_token`
-- `setAuthTokenGetter` from `@workspace/api-client-react` injects token into all API requests
-- Token issued on register/login, cleared on logout
+При изменении openapi.yaml обязательно запускать:
+```bash
+pnpm --filter @workspace/api-spec run codegen
+```
 
-## API Endpoints
-
-- `POST /api/auth/register` — register user, returns JWT
-- `POST /api/auth/login` — login, returns JWT
-- `GET /api/auth/me` — get current user
-- `GET /api/tasks` — list tasks (filter by status/priority, sort)
-- `POST /api/tasks` — create task
-- `GET /api/tasks/:id` — get task
-- `PATCH /api/tasks/:id` — update task
-- `DELETE /api/tasks/:id` — delete task
-- `GET /api/tasks/stats/summary` — task statistics
-- `GET /api/tasks/recent` — recently updated tasks
-- `GET /api/tasks/upcoming` — tasks due in next 7 days
-
-## UI Language
-
-All UI text is in Russian.
+При изменении схемы БД:
+```bash
+pnpm --filter @workspace/db run push
+```
